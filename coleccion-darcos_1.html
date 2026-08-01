@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>La Colección de Darcos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --ink:#100c1c;
+    --ink-2:#181228;
+    --panel:#1d1730;
+    --line: rgba(255,255,255,0.09);
+    --foil-violet:#8B3CFB;
+    --foil-cyan:#28E0FF;
+    --gold:#FFC93C;
+    --ember:#FF5D5D;
+    --paper:#F4F1FB;
+    --muted:#9A93B5;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(60% 50% at 15% 0%, rgba(139,60,251,0.25), transparent 60%),
+      radial-gradient(50% 45% at 100% 10%, rgba(40,224,255,0.16), transparent 60%),
+      var(--ink);
+    color:var(--paper);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    padding-bottom:80px;
+  }
+
+  /* ---------- background energy texture ---------- */
+  .bg-noise{
+    position:fixed; inset:0; pointer-events:none; z-index:0; opacity:0.5;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(255,255,255,0.035) 0, transparent 2px),
+      radial-gradient(circle at 60% 70%, rgba(255,255,255,0.03) 0, transparent 2px),
+      radial-gradient(circle at 85% 20%, rgba(255,255,255,0.03) 0, transparent 2px);
+    background-size: 140px 140px, 180px 180px, 220px 220px;
+  }
+
+  header{
+    position:relative; z-index:1;
+    padding:56px 24px 28px;
+    text-align:center;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px; letter-spacing:0.22em; text-transform:uppercase;
+    color:var(--foil-cyan);
+    display:inline-flex; align-items:center; gap:10px;
+    padding:6px 14px; border:1px solid rgba(40,224,255,0.35);
+    border-radius:999px; background:rgba(40,224,255,0.07);
+  }
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--foil-cyan); box-shadow:0 0 8px var(--foil-cyan);}
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:clamp(38px, 7vw, 68px);
+    margin:18px 0 6px;
+    line-height:1.02;
+    background:linear-gradient(100deg, #fff 10%, var(--foil-cyan) 45%, var(--foil-violet) 75%, var(--gold) 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    letter-spacing:-0.01em;
+  }
+  header p.sub{
+    color:var(--muted); font-size:15px; max-width:480px; margin:10px auto 0;
+    font-family:'Inter', sans-serif;
+  }
+
+  .stats-row{
+    position:relative; z-index:1;
+    max-width:920px; margin:34px auto 0; padding:0 24px;
+    display:grid; grid-template-columns:repeat(3,1fr); gap:14px;
+  }
+  .stat-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    padding:16px 18px; text-align:left;
+  }
+  .stat-card .n{
+    font-family:'JetBrains Mono', monospace; font-weight:700; font-size:26px;
+  }
+  .stat-card .l{ color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:0.08em; margin-top:2px;}
+  .stat-card.violet .n{color:var(--foil-violet);}
+  .stat-card.cyan .n{color:var(--foil-cyan);}
+  .stat-card.gold .n{color:var(--gold);}
+
+  main{
+    position:relative; z-index:1;
+    max-width:1120px; margin:0 auto; padding:44px 24px 0;
+  }
+
+  /* -------- upload panel styled like an opened card slab -------- */
+  .slab{
+    background:linear-gradient(180deg, var(--panel), var(--ink-2));
+    border:1px solid var(--line);
+    border-radius:22px;
+    padding:38px 42px;
+    position:relative;
+    overflow:hidden;
+    margin-bottom:64px;
+  }
+  .slab::before{
+    content:"";
+    position:absolute; top:-40%; left:-10%; width:60%; height:180%;
+    background:linear-gradient(115deg, transparent 40%, rgba(255,255,255,0.05) 50%, transparent 60%);
+    pointer-events:none;
+  }
+  .slab h2{
+    font-family:'Space Grotesk', sans-serif; font-size:22px; margin:0 0 4px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .slab h2 .badge{
+    font-family:'JetBrains Mono', monospace; font-size:11px; letter-spacing:0.1em;
+    color:var(--ink); background:var(--gold); padding:3px 8px; border-radius:6px;
+  }
+  .slab p.help{color:var(--muted); font-size:13.5px; margin:0 0 32px;}
+
+  form{position:relative; z-index:1;}
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:20px 32px; margin-bottom:6px;}
+  @media (max-width:640px){ .grid-2{grid-template-columns:1fr;} }
+
+  .field{margin-bottom:28px;}
+  .field label.title{
+    display:block; font-family:'JetBrains Mono', monospace; font-size:11px;
+    letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); margin-bottom:12px;
+  }
+  input[type=text], input[type=number], input[type=date]{
+    width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--line);
+    color:var(--paper); padding:12px 14px; border-radius:10px; font-size:14.5px;
+    font-family:'Inter', sans-serif; outline:none; transition:border-color .15s, background .15s;
+  }
+  input[type=text]:focus, input[type=number]:focus, input[type=date]:focus{
+    border-color:var(--foil-cyan); background:rgba(40,224,255,0.05);
+  }
+  input::placeholder{color:#615a7a;}
+
+  .pill-group{display:flex; gap:10px; flex-wrap:wrap;}
+  .pill{
+    flex:1; min-width:110px;
+    position:relative;
+    cursor:pointer;
+  }
+  .pill input{position:absolute; opacity:0; inset:0; cursor:pointer;}
+  .pill .box{
+    border:1px solid var(--line); border-radius:10px; padding:11px 12px;
+    text-align:center; font-family:'Rajdhani', sans-serif; font-weight:600; font-size:15px;
+    color:var(--muted); background:rgba(255,255,255,0.03); transition:all .15s;
+  }
+  .pill input:checked + .box{
+    border-color:var(--foil-violet); color:#fff;
+    background:linear-gradient(135deg, rgba(139,60,251,0.35), rgba(40,224,255,0.18));
+    box-shadow:0 0 0 1px var(--foil-violet) inset;
+  }
+  .pill.tier-single input:checked + .box{border-color:var(--muted); background:rgba(255,255,255,0.08); box-shadow:0 0 0 1px var(--muted) inset;}
+  .pill.tier-psa input:checked + .box{border-color:var(--gold); background:linear-gradient(135deg, rgba(255,201,60,0.28), rgba(255,201,60,0.08)); box-shadow:0 0 0 1px var(--gold) inset; color:#fff;}
+  .pill.tier-col input:checked + .box{border-color:var(--foil-violet);}
+
+  .upload-zone{
+    border:1.5px dashed var(--line); border-radius:12px; padding:28px 20px;
+    text-align:center; cursor:pointer; transition:border-color .15s, background .15s;
+    background:rgba(255,255,255,0.02);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:120px;
+  }
+  .upload-zone:hover{border-color:var(--foil-cyan); background:rgba(40,224,255,0.04);}
+  .upload-zone.required-empty{border-color:rgba(255,93,93,0.4);}
+  .upload-zone input{display:none;}
+  .upload-zone .hint{color:var(--muted); font-size:13px;}
+  .preview-thumb{
+    width:72px; height:100px; object-fit:cover; border-radius:6px; margin:0 auto 12px;
+    border:1px solid var(--line); display:block;
+  }
+
+  .submit-btn{
+    width:100%; margin-top:16px; padding:16px 20px; border:none; border-radius:12px;
+    font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:15.5px;
+    color:#100c1c; cursor:pointer;
+    background:linear-gradient(100deg, var(--foil-cyan), var(--foil-violet));
+    transition:transform .12s, filter .12s;
+  }
+  .submit-btn:hover{filter:brightness(1.08); transform:translateY(-1px);}
+  .submit-btn:active{transform:translateY(0px);}
+  .submit-btn:disabled{opacity:0.5; cursor:not-allowed;}
+
+  .form-msg{
+    display:none; font-size:13.5px; margin-top:16px; padding:12px 16px; border-radius:10px;
+    font-family:'Inter', sans-serif; font-weight:500;
+  }
+  .form-msg.ok{display:block; color:var(--foil-cyan); background:rgba(40,224,255,0.1); border:1px solid rgba(40,224,255,0.3);}
+  .form-msg.err{display:block; color:#ffb3b3; background:rgba(255,93,93,0.12); border:1px solid rgba(255,93,93,0.35);}
+
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    25%{transform:translateX(-4px);}
+    75%{transform:translateX(4px);}
+  }
+  .shake-alert{animation:shake .3s ease;}
+
+  /* -------- gallery -------- */
+  .gallery-head{
+    display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px;
+    margin-bottom:22px;
+  }
+  .gallery-head h2{font-family:'Space Grotesk', sans-serif; font-size:24px; margin:0;}
+  .filters{display:flex; gap:8px; flex-wrap:wrap;}
+  .filter-btn{
+    font-family:'JetBrains Mono', monospace; font-size:12px; letter-spacing:0.04em;
+    padding:8px 14px; border-radius:999px; border:1px solid var(--line);
+    background:transparent; color:var(--muted); cursor:pointer; transition:all .15s;
+  }
+  .filter-btn.active{background:rgba(255,255,255,0.08); color:#fff; border-color:rgba(255,255,255,0.25);}
+
+  .cards-grid{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); gap:20px;
+  }
+  .card-tile{
+    position:relative; border-radius:16px; padding:16px;
+    background:linear-gradient(160deg, var(--panel), var(--ink-2));
+    border:1px solid var(--line);
+    overflow:hidden;
+    transition:transform .18s ease, border-color .18s ease;
+  }
+  .card-tile:hover{transform:translateY(-4px);}
+  .card-tile::after{
+    content:""; position:absolute; top:0; left:-150%; width:60%; height:100%;
+    background:linear-gradient(100deg, transparent, rgba(255,255,255,0.09), transparent);
+    transition:left .6s ease;
+  }
+  .card-tile:hover::after{left:150%;}
+  .card-tile.tier-psa{border-color:rgba(255,201,60,0.45);}
+  .card-tile.tier-single{border-color:rgba(255,255,255,0.14);}
+  .card-tile.tier-coleccion{border-color:rgba(139,60,251,0.5);}
+
+  .tile-img-wrap{
+    width:100%; aspect-ratio:3/4; border-radius:10px; overflow:hidden; margin-bottom:12px;
+    background:linear-gradient(135deg, rgba(139,60,251,0.18), rgba(40,224,255,0.1));
+    display:flex; align-items:center; justify-content:center;
+  }
+  .tile-img-wrap img{width:100%; height:100%; object-fit:cover; display:block;}
+  .tile-img-wrap .ph{font-family:'Space Grotesk', sans-serif; font-size:30px; color:rgba(255,255,255,0.25);}
+
+  .tile-name{font-family:'Rajdhani', sans-serif; font-weight:600; font-size:17px; margin:0 0 6px; line-height:1.15;}
+  .tile-meta{display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); font-family:'JetBrains Mono', monospace;}
+  .tier-tag{
+    font-size:10.5px; letter-spacing:0.06em; padding:3px 8px; border-radius:6px; text-transform:uppercase;
+    font-weight:700;
+  }
+  .tier-tag.single{background:rgba(255,255,255,0.1); color:#dcd8ee;}
+  .tier-tag.psa{background:rgba(255,201,60,0.18); color:var(--gold);}
+  .tier-tag.coleccion{background:rgba(139,60,251,0.22); color:#c9a4ff;}
+
+  .set-name{
+    font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--foil-cyan);
+    background:rgba(40,224,255,0.1); padding:3px 8px; border-radius:6px;
+  }
+
+  .owner-tag{
+    display:inline-flex; align-items:center; gap:6px; margin-top:10px;
+    font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--muted);
+  }
+  .owner-dot{width:7px; height:7px; border-radius:50%;}
+  .owner-dot.dario{background:var(--foil-cyan); box-shadow:0 0 6px var(--foil-cyan);}
+  .owner-dot.marcos{background:var(--foil-violet); box-shadow:0 0 6px var(--foil-violet);}
+
+  .delete-x{
+    position:absolute; top:10px; right:10px; width:26px; height:26px; border-radius:50%;
+    border:1px solid var(--line); background:rgba(16,12,28,0.7); color:var(--muted);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:14px;
+    opacity:0; transition:opacity .15s; z-index:2;
+  }
+  .card-tile:hover .delete-x{opacity:1;}
+  .delete-x:hover{color:var(--ember); border-color:var(--ember);}
+
+  .empty-state{
+    text-align:center; padding:60px 20px; color:var(--muted);
+    border:1px dashed var(--line); border-radius:16px;
+  }
+  .empty-state .big{font-family:'Space Grotesk', sans-serif; font-size:19px; color:#fff; margin-bottom:6px;}
+
+  footer{
+    text-align:center; color:var(--muted); font-size:12px; padding:50px 24px 10px;
+    font-family:'JetBrains Mono', monospace; position:relative; z-index:1;
+  }
+
+  .spinner{
+    width:16px; height:16px; border-radius:50%;
+    border:2px solid rgba(0,0,0,0.25); border-top-color:#100c1c;
+    display:inline-block; animation:spin .7s linear infinite; vertical-align:-3px; margin-right:8px;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<div class="bg-noise"></div>
+
+<header>
+  <span class="eyebrow"><span class="dot"></span>Darío &amp; Marcos</span>
+  <h1>La Colección de Darcos</h1>
+  <p class="sub">Cada carta que cae, se registra aquí. Nuestro archivo compartido de pulls, singles y joyas certificadas.</p>
+</header>
+
+<div class="stats-row">
+  <div class="stat-card violet"><div class="n" id="statTotal">0</div><div class="l">Cartas totales</div></div>
+  <div class="stat-card cyan"><div class="n" id="statPsa">0</div><div class="l">PSA 10</div></div>
+  <div class="stat-card gold"><div class="n" id="statValue">0€</div><div class="l">Valor estimado</div></div>
+</div>
+
+<main>
+  <section class="slab">
+    <h2>Añadir carta <span class="badge">NUEVO PULL</span></h2>
+    <p class="help">Rellena los datos de la carta que ha caído. Se guarda al momento, visible para los dos.</p>
+
+    <form id="cardForm">
+      <div class="grid-2">
+        <div class="field">
+          <label class="title">¿Quién la sube? <span style="color:var(--ember)">*</span></label>
+          <div class="pill-group">
+            <label class="pill">
+              <input type="radio" name="owner" value="Darío" required>
+              <span class="box">Darío</span>
+            </label>
+            <label class="pill">
+              <input type="radio" name="owner" value="Marcos">
+              <span class="box">Marcos</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="title">Nombre de la carta <span style="color:var(--ember)">*</span></label>
+          <input type="text" id="cardName" placeholder="Ej. Charizard ex 199/165" required>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="title">Precio Single (€)</label>
+          <input type="number" id="cardPriceSingle" placeholder="0.00" step="0.01" min="0">
+        </div>
+
+        <div class="field">
+          <label class="title">Precio PSA 10 (€)</label>
+          <input type="number" id="cardPricePsa" placeholder="0.00" step="0.01" min="0">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="title">Fecha <span style="color:var(--ember)">*</span></label>
+          <input type="date" id="cardDate" required>
+        </div>
+
+        <div class="field">
+          <label class="title">Set de TCG</label>
+          <input type="text" id="cardColeccion" placeholder="Ej. Escarlata y Púrpura — 151">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="title">Foto de la carta <span style="color:var(--ember)">*</span></label>
+          <div class="upload-zone" id="uploadZone">
+            <input type="file" id="cardImage" accept="image/*">
+            <img id="previewThumb" class="preview-thumb" style="display:none;">
+            <div class="hint" id="uploadHint">Toca para subir una foto</div>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="submit-btn" id="submitBtn">Registrar carta</button>
+      <div class="form-msg" id="formMsg"></div>
+    </form>
+  </section>
+
+  <section>
+    <div class="gallery-head">
+      <h2>El archivo</h2>
+      <div class="filters" id="filters">
+        <button class="filter-btn active" data-filter="all">Todas</button>
+        <button class="filter-btn" data-filter="owner:Darío">Darío</button>
+        <button class="filter-btn" data-filter="owner:Marcos">Marcos</button>
+        <button class="filter-btn" data-filter="has:priceSingle">Con precio single</button>
+        <button class="filter-btn" data-filter="has:pricePsa">Con precio PSA 10</button>
+        <button class="filter-btn" data-filter="has:coleccion">Con set</button>
+      </div>
+    </div>
+    <div id="galleryWrap">
+      <div class="empty-state" id="emptyState">
+        <div class="big">Todavía no hay cartas</div>
+        Sube la primera arriba y aparecerá aquí para los dos.
+      </div>
+      <div class="cards-grid" id="cardsGrid" style="display:none;"></div>
+    </div>
+  </section>
+</main>
+
+<footer>La Colección de Darcos — guardado compartido entre Darío y Marcos</footer>
+
+<script>
+(function(){
+  const SUPABASE_URL = 'https://nepbyzgfdhcwljtzixpq.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_sdkKNC5F9QV_TWLhl-keTA_K0ocRyow';
+  const BUCKET = 'cartas-fotos';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const form = document.getElementById('cardForm');
+  const submitBtn = document.getElementById('submitBtn');
+  const formMsg = document.getElementById('formMsg');
+  const dateInput = document.getElementById('cardDate');
+  const uploadZone = document.getElementById('uploadZone');
+  const fileInput = document.getElementById('cardImage');
+  const previewThumb = document.getElementById('previewThumb');
+  const uploadHint = document.getElementById('uploadHint');
+  const cardsGrid = document.getElementById('cardsGrid');
+  const emptyState = document.getElementById('emptyState');
+  const filtersWrap = document.getElementById('filters');
+  const statTotal = document.getElementById('statTotal');
+  const statPsa = document.getElementById('statPsa');
+  const statValue = document.getElementById('statValue');
+
+  dateInput.valueAsDate = new Date();
+
+  let cards = [];
+  let currentFilter = 'all';
+  let pendingBlob = null;
+
+  uploadZone.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxDim = 640;
+        let w = img.width, h = img.height;
+        if(w > h){ if(w > maxDim){ h = h*maxDim/w; w = maxDim; } }
+        else { if(h > maxDim){ w = w*maxDim/h; h = maxDim; } }
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob((blob) => {
+          pendingBlob = blob;
+          previewThumb.src = URL.createObjectURL(blob);
+          previewThumb.style.display = 'block';
+          uploadHint.textContent = file.name.length > 26 ? file.name.slice(0,24)+'…' : file.name;
+          uploadZone.classList.remove('required-empty');
+        }, 'image/jpeg', 0.82);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function showMsg(text, kind){
+    formMsg.textContent = text;
+    formMsg.className = 'form-msg ' + kind;
+    if(kind === 'ok'){
+      setTimeout(() => { formMsg.textContent=''; formMsg.className = 'form-msg'; }, 3500);
+    }
+  }
+
+  function flagField(el){
+    if(!el) return;
+    el.classList.add('shake-alert');
+    el.scrollIntoView({behavior:'smooth', block:'center'});
+    setTimeout(() => el.classList.remove('shake-alert'), 350);
+  }
+
+  function mapRow(r){
+    return {
+      id: r.id,
+      owner: r.owner,
+      name: r.name,
+      priceSingle: r.price_single,
+      pricePsa: r.price_psa,
+      date: r.fecha,
+      coleccion: r.coleccion,
+      image: r.image_url,
+      createdAt: r.created_at ? new Date(r.created_at).getTime() : 0
+    };
+  }
+
+  async function loadCards(){
+    try{
+      const { data, error } = await sb.from('cartas').select('*').order('created_at', { ascending: false });
+      if(error) throw error;
+      cards = (data || []).map(mapRow);
+    }catch(e){
+      console.error('Error al cargar las cartas:', e);
+      showMsg('No se pudieron cargar las cartas: ' + (e && e.message ? e.message : String(e)), 'err');
+      cards = [];
+    }
+    render();
+  }
+
+  function render(){
+    const filtered = cards.filter(c => {
+      if(currentFilter === 'all') return true;
+      const [key, val] = currentFilter.split(':');
+      if(key === 'has'){
+        const v = c[val];
+        return v !== null && v !== undefined && String(v).trim() !== '';
+      }
+      return c[key] === val;
+    }).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+
+    if(filtered.length === 0){
+      cardsGrid.style.display = 'none';
+      emptyState.style.display = 'block';
+    } else {
+      emptyState.style.display = 'none';
+      cardsGrid.style.display = 'grid';
+      cardsGrid.innerHTML = filtered.map(c => `
+        <div class="card-tile" data-id="${c.id}">
+          <div class="delete-x" data-del="${c.id}">✕</div>
+          <div class="tile-img-wrap">
+            <img src="${c.image}" alt="${escapeHtml(c.name)}" loading="lazy">
+          </div>
+          <div class="tile-name">${escapeHtml(c.name)}</div>
+          <div class="tile-meta">
+            <span>${c.date || ''}</span>
+            ${c.coleccion && c.coleccion.trim() ? `<span class="set-name">${escapeHtml(c.coleccion)}</span>` : ''}
+          </div>
+          <div class="tile-meta" style="margin-top:8px;">
+            <span class="tier-tag single">Single</span>
+            <span>${c.priceSingle ? Number(c.priceSingle).toFixed(2)+'€' : '—'}</span>
+          </div>
+          <div class="tile-meta" style="margin-top:6px;">
+            <span class="tier-tag psa">PSA 10</span>
+            <span>${c.pricePsa ? Number(c.pricePsa).toFixed(2)+'€' : '—'}</span>
+          </div>
+          <div class="tile-meta" style="margin-top:10px;">
+            <span class="owner-tag"><span class="owner-dot ${c.owner==='Darío'?'dario':'marcos'}"></span>${c.owner}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    statTotal.textContent = cards.length;
+    statPsa.textContent = cards.filter(c => c.pricePsa).length;
+    const total = cards.reduce((sum,c) => sum + (parseFloat(c.priceSingle) || 0) + (parseFloat(c.pricePsa) || 0), 0);
+    statValue.textContent = total.toLocaleString('es-ES', {maximumFractionDigits:2}) + '€';
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  cardsGrid.addEventListener('click', async (e) => {
+    const delBtn = e.target.closest('[data-del]');
+    if(!delBtn) return;
+    const id = delBtn.getAttribute('data-del');
+    const backup = cards;
+    cards = cards.filter(c => c.id !== id);
+    render();
+    try{
+      const { error } = await sb.from('cartas').delete().eq('id', id);
+      if(error) throw error;
+    }catch(err){
+      console.error('Error al borrar la carta:', err);
+      cards = backup;
+      render();
+      showMsg('No se pudo borrar: ' + (err && err.message ? err.message : String(err)), 'err');
+    }
+  });
+
+  filtersWrap.addEventListener('click', (e) => {
+    const btn = e.target.closest('.filter-btn');
+    if(!btn) return;
+    filtersWrap.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    render();
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try{
+      const owner = form.owner.value;
+      const name = document.getElementById('cardName').value.trim();
+      const priceSingle = document.getElementById('cardPriceSingle').value;
+      const pricePsa = document.getElementById('cardPricePsa').value;
+      const date = dateInput.value;
+      const coleccion = document.getElementById('cardColeccion').value.trim();
+
+      if(!owner){
+        showMsg('Falta indicar quién sube la carta.', 'err');
+        flagField(document.querySelector('.pill-group'));
+        return;
+      }
+      if(!name){
+        showMsg('Falta el nombre de la carta.', 'err');
+        flagField(document.getElementById('cardName'));
+        return;
+      }
+      if(!date){
+        showMsg('Falta la fecha.', 'err');
+        flagField(dateInput);
+        return;
+      }
+      if(!pendingBlob){
+        showMsg('Falta la foto de la carta. Toca el recuadro de subida y elige una imagen.', 'err');
+        uploadZone.classList.add('required-empty');
+        flagField(uploadZone);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner"></span>Subiendo foto…';
+
+      const fileName = Date.now() + '_' + Math.random().toString(36).slice(2,8) + '.jpg';
+
+      const { error: uploadError } = await sb.storage.from(BUCKET).upload(fileName, pendingBlob, {
+        contentType: 'image/jpeg',
+        upsert: false
+      });
+      if(uploadError) throw uploadError;
+
+      const { data: urlData } = sb.storage.from(BUCKET).getPublicUrl(fileName);
+      const imageUrl = urlData.publicUrl;
+
+      submitBtn.innerHTML = '<span class="spinner"></span>Guardando…';
+
+      const { data: insertData, error: insertError } = await sb.from('cartas').insert([{
+        owner, name,
+        price_single: priceSingle || null,
+        price_psa: pricePsa || null,
+        fecha: date,
+        coleccion: coleccion || null,
+        image_url: imageUrl
+      }]).select();
+      if(insertError) throw insertError;
+
+      cards.unshift(mapRow(insertData[0]));
+      render();
+      showMsg('Carta registrada ✓', 'ok');
+      form.reset();
+      dateInput.valueAsDate = new Date();
+      pendingBlob = null;
+      previewThumb.style.display = 'none';
+      uploadHint.textContent = 'Toca para subir una foto';
+    }catch(err){
+      console.error('Error al guardar la carta:', err);
+      showMsg('No se pudo guardar: ' + (err && err.message ? err.message : String(err)), 'err');
+    }finally{
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Registrar carta';
+    }
+  });
+
+  loadCards();
+})();
+</script>
+</body>
+</html>
